@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useRecoilState } from 'recoil';
 import { userAtom } from '../atoms/userAtom';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { socketAtom } from '../atoms/socketAtom';
 import { WS_SERVER_URL } from '../Globle';
+import { ArrowLeft } from 'lucide-react';
+import logoSvg from '../assets/collabspace.svg';
 
 const Register = () => {
     const [name, setName] = useState<string>("");
@@ -105,43 +107,78 @@ const Register = () => {
 
     useEffect(() => {
         setRoomId(parms.roomId || "");
-    }, []);
+    }, [parms.roomId]);
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-screen bg-gray-900 text-white">
-            <div className="bg-gray-800 p-8 rounded-lg shadow-lg w-full max-w-md">
-                <h1 className="text-3xl font-bold text-center text-blue-400 mb-6">Register</h1>
+        <div className="relative flex flex-col items-center justify-center min-h-screen bg-[#070B14] text-white px-4 py-10 overflow-x-hidden">
+            {/* Subtle ambient glow matching landing page */}
+            <div className="pointer-events-none fixed inset-0 overflow-hidden">
+                <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[560px] h-[360px] rounded-full bg-brand-500/15 blur-[120px]" />
+                <div className="absolute bottom-0 right-0 w-[360px] h-[360px] rounded-full bg-blue-600/10 blur-[120px]" />
+            </div>
 
-                <input
-                    type="text"
-                    placeholder="Name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full p-3 bg-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200 mb-4"
-                />
-
-                <input
-                    type="number"
-                    placeholder="Room ID (Optional)"
-                    value={roomId}
-                    onChange={(e) => setRoomId(e.target.value)}
-                    className="w-full p-3 bg-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200 mb-6"
-                />
-
-                <button
-                    disabled={loading}
-                    onClick={handleNewRoom}
-                    className="w-full py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-lg font-semibold shadow-md hover:shadow-lg transition-transform duration-300 transform hover:scale-105"
+            <div className="relative z-10 w-full max-w-md">
+                <Link
+                    to="/"
+                    className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors mb-6 min-h-[44px]"
                 >
-                    Create New Room
-                </button>
-                <button
-                    disabled={loading}
-                    onClick={handleJoinRoom}
-                    className="w-full py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-lg font-semibold shadow-md hover:shadow-lg transition-transform duration-300 transform hover:scale-105 mt-4"
-                >
-                    Join Room
-                </button>
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Back to CollabSpace</span>
+                </Link>
+
+                <div className="glass-panel p-6 sm:p-8 rounded-2xl w-full">
+                    <div className="flex flex-col items-center text-center mb-6">
+                        <div className="flex items-center gap-2.5 mb-3">
+                            <img src={logoSvg} alt="CollabSpace" className="w-8 h-8 object-contain" />
+                            <span className="font-display font-bold text-xl tracking-tight text-white">
+                                CollabSpace
+                            </span>
+                        </div>
+                        <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                            Open Your Live Room
+                        </h1>
+                        <p className="text-sm text-slate-400 mt-1.5">
+                            Pick a display name to start a new space or join with a 6-digit code.
+                        </p>
+                    </div>
+
+                    <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                        Your Name
+                    </label>
+                    <input
+                        type="text"
+                        placeholder="e.g. Maya"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="w-full px-4 py-3 min-h-[44px] bg-slate-900/80 border border-white/10 rounded-xl text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-400/60 focus:border-brand-400/60 transition duration-200 mb-4"
+                    />
+
+                    <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                        6-Digit Room Code <span className="text-slate-500">(optional)</span>
+                    </label>
+                    <input
+                        type="number"
+                        placeholder="Enter 6-digit code to join a friend"
+                        value={roomId}
+                        onChange={(e) => setRoomId(e.target.value)}
+                        className="w-full px-4 py-3 min-h-[44px] bg-slate-900/80 border border-white/10 rounded-xl text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-400/60 focus:border-brand-400/60 transition duration-200 mb-6 font-mono"
+                    />
+
+                    <button
+                        disabled={loading}
+                        onClick={handleNewRoom}
+                        className="w-full min-h-[48px] py-3 px-4 bg-gradient-to-r from-brand-500 to-blue-500 hover:from-brand-400 hover:to-blue-400 text-slate-950 rounded-xl font-semibold shadow-lg shadow-brand-500/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-60"
+                    >
+                        {loading ? "Opening Room..." : "Create New Room"}
+                    </button>
+                    <button
+                        disabled={loading}
+                        onClick={handleJoinRoom}
+                        className="w-full min-h-[48px] py-3 px-4 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-xl font-semibold transition-all duration-200 active:scale-[0.99] mt-3 disabled:opacity-60"
+                    >
+                        Join Existing Room
+                    </button>
+                </div>
             </div>
         </div>
     );
