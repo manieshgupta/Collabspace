@@ -46,39 +46,48 @@ const Register = () => {
                 setLoading(false);
                 return;
             }
-            const ws = new WebSocket(`${WS_SERVER_URL}?roomId=${roomId}&id=${u.id}&name=${u.name}`);
-          
-            setSocket(ws);
+            try {
+                const ws = new WebSocket(
+                    `${WS_SERVER_URL}?roomId=${encodeURIComponent(roomId)}&id=${encodeURIComponent(u.id)}&name=${encodeURIComponent(u.name)}`
+                );
 
+                setSocket(ws);
 
-            ws.onopen = () => {
-                console.log("Connected to WebSocket");
-            };
+                ws.onopen = () => {
+                    console.log("Connected to WebSocket");
+                };
 
-            ws.onopen = () => {
-                console.log("Connected to WebSocket");
-            };
-
-            ws.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                if (data.type == "roomId") {
-                    setRoomId(data.roomId);
-                    console.log("Room ID : ", data.roomId);
-                    setUser({
-                        id: user.id == "" ? GeneratedId : user.id,
-                        name: name,
-                        roomId: data.roomId
-                    });
-                   
+                ws.onerror = (err) => {
+                    console.error("WebSocket connection error:", err);
                     setLoading(false);
-                    alert(data.message);
-                    navigate("/code/" + data.roomId);
-                }
-            };
-            ws.onclose = () => {
-                console.log("WebSocket connection closed from register page");
+                    setSocket(null);
+                };
+
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    if (data.type == "roomId") {
+                        setRoomId(data.roomId);
+                        console.log("Room ID : ", data.roomId);
+                        setUser({
+                            id: user.id == "" ? GeneratedId : user.id,
+                            name: name,
+                            roomId: data.roomId
+                        });
+
+                        setLoading(false);
+                        alert(data.message);
+                        navigate("/code/" + data.roomId);
+                    }
+                };
+                ws.onclose = () => {
+                    console.log("WebSocket connection closed from register page");
+                    setLoading(false);
+                };
+            } catch (err) {
+                console.error("Failed to open WebSocket connection:", err);
                 setLoading(false);
-            };
+                setSocket(null);
+            }
 
         }
         else {
