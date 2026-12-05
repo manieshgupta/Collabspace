@@ -43,37 +43,44 @@ jobs:
             export NVM_DIR="$HOME/.nvm"
             [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
             export CI=true
+            export NODE_OPTIONS="--max-old-space-size=512"
+            export TURBO_CONCURRENCY=1
 
-            echo "==> Environment check"
+            echo "=== Step: Environment Check ==="
             echo "User: $(whoami)"
             echo "Node: $(node -v)"
             echo "npm: $(npm -v)"
+            free -m || true
 
             cd /home/ubuntu/Collabspace
 
-            echo "==> Pulling latest changes from origin/main"
+            echo "=== Step: Pull Latest Changes (origin/main) ==="
             git pull origin main
 
-            echo "==> Installing workspace dependencies cleanly"
-            npm ci --no-audit --no-fund
+            echo "=== Step: Stop PM2 Services to Free RAM ==="
+            pm2 stop all || true
+            free -m || true
 
-            echo "==> Building all workspaces (frontend + backend dist bundles)"
+            echo "=== Step: Install Workspace Dependencies ==="
+            npm ci --prefer-offline --no-audit --no-fund
+
+            echo "=== Step: Build All Workspaces Sequentially ==="
             npm run build -- --concurrency=1 --force
 
-            echo "==> Restarting PM2 processes"
+            echo "=== Step: Restart & Save PM2 Processes ==="
             pm2 restart all && pm2 save
             pm2 list
           '
           EOF
           )
 
-          PARAMS=$(jq -n --arg cmd "$REMOTE_SCRIPT" '{commands: [$cmd]}')
+          PARAMS=$(jq -n --arg cmd "$REMOTE_SCRIPT" '{commands: [$cmd], executionTimeout: ["540"]}')
 
           COMMAND_ID=$(aws ssm send-command \
             --document-name "AWS-RunShellScript" \
             --instance-ids "${{ env.EC2_INSTANCE_ID }}" \
             --comment "GitHub Actions deploy ${{ github.sha }}" \
-            --timeout-seconds 900 \
+            --timeout-seconds 540 \
             --parameters "$PARAMS" \
             --query "Command.CommandId" \
             --output text)
