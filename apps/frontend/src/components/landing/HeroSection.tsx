@@ -1,21 +1,54 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { ArrowRight, PlayCircle, Sparkles, CheckCircle2, Hash } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowRight,
+  PlayCircle,
+  Sparkles,
+  CheckCircle2,
+  Hash,
+  Loader2,
+  Moon,
+  X,
+} from "lucide-react";
 import Hero3DWorkspace from "./Hero3DWorkspace";
+import {
+  checkBackendAvailability,
+  SERVER_SLEEP_MESSAGE,
+} from "../../utils/serverHealth";
 
 const HeroSection: React.FC = () => {
   const [quickCode, setQuickCode] = useState("");
+  const [checkingAction, setCheckingAction] = useState<"start" | "join" | null>(
+    null
+  );
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  const navigateIfAwake = async (targetPath: string, action: "start" | "join") => {
+    if (checkingAction) return;
+    setOfflineNotice(null);
+    setCheckingAction(action);
+
+    const isAwake = await checkBackendAvailability(4500);
+    setCheckingAction(null);
+
+    if (isAwake) {
+      navigate(targetPath);
+    } else {
+      setOfflineNotice(SERVER_SLEEP_MESSAGE);
+    }
+  };
+
+  const handleStartCollaborating = () => {
+    void navigateIfAwake("/room", "start");
+  };
 
   const handleQuickJoin = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = quickCode.replace(/\D/g, "").slice(0, 6);
-    if (cleaned.length === 6) {
-      navigate(`/${cleaned}`);
-    } else {
-      navigate("/join");
-    }
+    const targetPath = cleaned.length === 6 ? `/${cleaned}` : "/join";
+    void navigateIfAwake(targetPath, "join");
   };
 
   return (
@@ -62,13 +95,24 @@ const HeroSection: React.FC = () => {
 
             {/* Primary & Secondary CTAs */}
             <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
-              <Link
-                to="/room"
-                className="group inline-flex items-center justify-center gap-2.5 px-6 min-h-[52px] rounded-xl font-semibold text-base text-slate-950 bg-gradient-to-r from-brand-400 via-brand-500 to-sky-400 hover:brightness-110 shadow-[0_0_32px_-6px_rgba(1,201,179,0.6)] transition-all duration-200 active:scale-[0.98]"
+              <button
+                type="button"
+                onClick={handleStartCollaborating}
+                disabled={checkingAction !== null}
+                className="group inline-flex items-center justify-center gap-2.5 px-6 min-h-[52px] rounded-xl font-semibold text-base text-slate-950 bg-gradient-to-r from-brand-400 via-brand-500 to-sky-400 hover:brightness-110 shadow-[0_0_32px_-6px_rgba(1,201,179,0.6)] transition-all duration-200 active:scale-[0.98] disabled:opacity-75 disabled:cursor-wait"
               >
-                <span>Start Collaborating Free</span>
-                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-              </Link>
+                {checkingAction === "start" ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Connecting...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Start Collaborating Free</span>
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </>
+                )}
+              </button>
 
               <a
                 href="#how-it-works"
@@ -99,11 +143,45 @@ const HeroSection: React.FC = () => {
               </div>
               <button
                 type="submit"
-                className="px-4 min-h-[46px] rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-sm font-semibold text-white transition-colors shrink-0"
+                disabled={checkingAction !== null}
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[46px] rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-sm font-semibold text-white transition-colors shrink-0 disabled:opacity-75 disabled:cursor-wait"
               >
-                Join Room
+                {checkingAction === "join" ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Checking...</span>
+                  </>
+                ) : (
+                  <span>Join Room</span>
+                )}
               </button>
             </form>
+
+            {/* Graceful EC2 Sleep-Mode Status Banner */}
+            <AnimatePresence>
+              {offlineNotice && (
+                <motion.div
+                  role="status"
+                  aria-live="polite"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2 }}
+                  className="mt-4 max-w-xl flex items-start gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-100 text-xs sm:text-sm leading-relaxed"
+                >
+                  <Moon className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                  <p className="flex-1">{offlineNotice}</p>
+                  <button
+                    type="button"
+                    onClick={() => setOfflineNotice(null)}
+                    aria-label="Dismiss server status notice"
+                    className="p-1 rounded-lg text-amber-200/70 hover:text-amber-100 hover:bg-amber-400/10 transition-colors shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Clean Trust Micro-Highlights */}
             <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-slate-400">

@@ -1,30 +1,47 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRecoilState } from 'recoil';
 import { userAtom } from '../atoms/userAtom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { socketAtom } from '../atoms/socketAtom';
 import { WS_SERVER_URL } from '../Globle';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Moon } from 'lucide-react';
 import logoSvg from '../assets/collabspace.svg';
+import { SERVER_SLEEP_MESSAGE } from '../utils/serverHealth';
+
+const WS_CONNECT_TIMEOUT_MS = 5000;
 
 const Register = () => {
     const [name, setName] = useState<string>("");
     const [roomId, setRoomId] = useState<string>("");
+    const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
     const parms = useParams();
     const [user, setUser] = useRecoilState(userAtom);
     const [socket, setSocket] = useRecoilState<WebSocket | null>(socketAtom);
 
     const [loading, setLoading] = useState<boolean>(false);
+    const connectTimerRef = useRef<number | null>(null);
 
     const navigate = useNavigate();
+
+    const clearConnectTimer = () => {
+        if (connectTimerRef.current !== null) {
+            window.clearTimeout(connectTimerRef.current);
+            connectTimerRef.current = null;
+        }
+    };
+
+    useEffect(() => {
+        return () => clearConnectTimer();
+    }, []);
 
     const generateId = () => {
         const id = Math.floor(Math.random() * 100000);
         return id.toString();
-    }
+    };
 
     const initializeSocket = () => {
+        setStatusMessage(null);
         setLoading(true);
         let GeneratedId = "";
         if (user.id == "") {
@@ -40,32 +57,48 @@ const Register = () => {
             const u = {
                 id: user.id == "" ? GeneratedId : user.id,
                 name: name
-            }
-            if(name == "") {
+            };
+            if (name.trim() == "") {
                 alert("Please enter a name to continue");
                 setLoading(false);
                 return;
             }
             try {
+                let joinedRoom = false;
                 const ws = new WebSocket(
                     `${WS_SERVER_URL}?roomId=${encodeURIComponent(roomId)}&id=${encodeURIComponent(u.id)}&name=${encodeURIComponent(u.name)}`
                 );
 
                 setSocket(ws);
 
+                clearConnectTimer();
+                connectTimerRef.current = window.setTimeout(() => {
+                    if (!joinedRoom && ws.readyState !== WebSocket.OPEN) {
+                        ws.close();
+                        setSocket(null);
+                        setLoading(false);
+                        setStatusMessage(SERVER_SLEEP_MESSAGE);
+                    }
+                }, WS_CONNECT_TIMEOUT_MS);
+
                 ws.onopen = () => {
+                    clearConnectTimer();
                     console.log("Connected to WebSocket");
                 };
 
                 ws.onerror = (err) => {
+                    clearConnectTimer();
                     console.error("WebSocket connection error:", err);
                     setLoading(false);
                     setSocket(null);
+                    setStatusMessage(SERVER_SLEEP_MESSAGE);
                 };
 
                 ws.onmessage = (event) => {
                     const data = JSON.parse(event.data);
                     if (data.type == "roomId") {
+                        joinedRoom = true;
+                        clearConnectTimer();
                         setRoomId(data.roomId);
                         console.log("Room ID : ", data.roomId);
                         setUser({
@@ -79,40 +112,40 @@ const Register = () => {
                         navigate("/code/" + data.roomId);
                     }
                 };
+
                 ws.onclose = () => {
+                    clearConnectTimer();
                     console.log("WebSocket connection closed from register page");
                     setLoading(false);
+                    if (!joinedRoom) {
+                        setSocket(null);
+                        setStatusMessage(SERVER_SLEEP_MESSAGE);
+                    }
                 };
             } catch (err) {
+                clearConnectTimer();
                 console.error("Failed to open WebSocket connection:", err);
                 setLoading(false);
                 setSocket(null);
+                setStatusMessage(SERVER_SLEEP_MESSAGE);
             }
-
-        }
-        else {
-
+        } else {
             setLoading(false);
         }
-    }
+    };
 
     const handleNewRoom = () => {
         if (!loading)
             initializeSocket();
-
-    }
+    };
 
     const handleJoinRoom = () => {
         if (roomId != "" && roomId.length == 6 && !loading) {
-
             initializeSocket();
-
-        }
-        else {
+        } else {
             alert("Please enter a room ID to join a room");
         }
-
-    }
+    };
 
     useEffect(() => {
         setRoomId(parms.roomId || "");
@@ -151,6 +184,17 @@ const Register = () => {
                         </p>
                     </div>
 
+                    {statusMessage && (
+                        <div
+                            role="status"
+                            aria-live="polite"
+                            className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-100 text-xs sm:text-sm leading-relaxed"
+                        >
+                            <Moon className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                            <span>{statusMessage}</span>
+                        </div>
+                    )}
+
                     <label className="block text-xs font-medium text-slate-300 mb-1.5">
                         Your Name
                     </label>
@@ -178,7 +222,7 @@ const Register = () => {
                         onClick={handleNewRoom}
                         className="w-full min-h-[48px] py-3 px-4 bg-gradient-to-r from-brand-500 to-blue-500 hover:from-brand-400 hover:to-blue-400 text-slate-950 rounded-xl font-semibold shadow-lg shadow-brand-500/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-60"
                     >
-                        {loading ? "Opening Room..." : "Create New Room"}
+                        {loading ? "Connecting to Room..." : "Create New Room"}
                     </button>
                     <button
                         disabled={loading}

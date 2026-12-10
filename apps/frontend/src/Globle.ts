@@ -1,47 +1,35 @@
 const trimTrailingSlash = (url: string): string => url.replace(/\/+$/, "");
 
+const DEFAULT_API_URL = "https://api.thecollabspace.co.uk/api";
+const DEFAULT_WS_URL = "wss://api.thecollabspace.co.uk/ws";
+
 const isBrowser = typeof window !== "undefined";
 const isHttpsPage = isBrowser && window.location.protocol === "https:";
 
 const resolveApiUrl = (): string => {
   const configured =
-    import.meta.env.VITE_API_URL || import.meta.env.VITE_EXPRESS_SERVER_URL;
+    import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_EXPRESS_SERVER_URL ||
+    DEFAULT_API_URL;
 
-  if (configured) {
-    const normalized = trimTrailingSlash(configured);
-    if (isHttpsPage && normalized.startsWith("http://")) {
-      return normalized.replace(/^http:\/\//, "https://");
-    }
-    return normalized;
+  const normalized = trimTrailingSlash(configured);
+  if (isHttpsPage && normalized.startsWith("http://")) {
+    return normalized.replace(/^http:\/\//, "https://");
   }
-
-  if (isBrowser && !import.meta.env.DEV) {
-    return `${window.location.origin}/api`;
-  }
-
-  const host = import.meta.env.VITE_SERVER_IP || "localhost";
-  return `http://${host}:3000`;
+  return normalized;
 };
 
 const resolveWsUrl = (): string => {
   const configured =
-    import.meta.env.VITE_WS_URL || import.meta.env.VITE_WS_SERVER_URL;
+    import.meta.env.VITE_WS_URL ||
+    import.meta.env.VITE_WS_SERVER_URL ||
+    DEFAULT_WS_URL;
 
-  if (configured) {
-    const normalized = trimTrailingSlash(configured);
-    if (isHttpsPage && normalized.startsWith("ws://")) {
-      return normalized.replace(/^ws:\/\//, "wss://");
-    }
-    return normalized;
+  const normalized = trimTrailingSlash(configured);
+  if (isHttpsPage && normalized.startsWith("ws://")) {
+    return normalized.replace(/^ws:\/\//, "wss://");
   }
-
-  if (isBrowser && !import.meta.env.DEV) {
-    const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    return `${wsProtocol}//${window.location.host}/ws`;
-  }
-
-  const host = import.meta.env.VITE_SERVER_IP || "localhost";
-  return `ws://${host}:5000`;
+  return normalized;
 };
 
 export const IP_ADDRESS =

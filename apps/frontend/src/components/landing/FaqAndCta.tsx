@@ -1,8 +1,12 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, ArrowRight, Sparkles } from "lucide-react";
+import { ChevronDown, ArrowRight, Sparkles, Loader2, Moon, X } from "lucide-react";
 import logoSvg from "../../assets/collabspace.svg";
+import {
+  checkBackendAvailability,
+  SERVER_SLEEP_MESSAGE,
+} from "../../utils/serverHealth";
 
 const FAQS = [
   {
@@ -33,6 +37,26 @@ const FAQS = [
 
 const FaqAndCta: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [checkingAction, setCheckingAction] = useState<"start" | "join" | null>(
+    null
+  );
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  const handleCtaNavigate = async (targetPath: string, action: "start" | "join") => {
+    if (checkingAction) return;
+    setOfflineNotice(null);
+    setCheckingAction(action);
+
+    const isAwake = await checkBackendAvailability(4500);
+    setCheckingAction(null);
+
+    if (isAwake) {
+      navigate(targetPath);
+    } else {
+      setOfflineNotice(SERVER_SLEEP_MESSAGE);
+    }
+  };
 
   return (
     <>
@@ -132,20 +156,65 @@ const FaqAndCta: React.FC = () => {
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5">
-                <Link
-                  to="/room"
-                  className="group inline-flex items-center justify-center gap-2.5 px-7 min-h-[54px] rounded-xl font-semibold text-base text-slate-950 bg-gradient-to-r from-brand-400 via-brand-500 to-sky-400 hover:brightness-110 shadow-[0_0_36px_-6px_rgba(1,201,179,0.65)] transition-all duration-200 active:scale-[0.98]"
+                <button
+                  type="button"
+                  onClick={() => void handleCtaNavigate("/room", "start")}
+                  disabled={checkingAction !== null}
+                  className="group inline-flex items-center justify-center gap-2.5 px-7 min-h-[54px] rounded-xl font-semibold text-base text-slate-950 bg-gradient-to-r from-brand-400 via-brand-500 to-sky-400 hover:brightness-110 shadow-[0_0_36px_-6px_rgba(1,201,179,0.65)] transition-all duration-200 active:scale-[0.98] disabled:opacity-75 disabled:cursor-wait"
                 >
-                  <span>Start Collaborating Free</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-                </Link>
-                <Link
-                  to="/join"
-                  className="inline-flex items-center justify-center px-6 min-h-[54px] rounded-xl font-semibold text-base text-white bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 transition-colors"
+                  {checkingAction === "start" ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Connecting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Start Collaborating Free</span>
+                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCtaNavigate("/join", "join")}
+                  disabled={checkingAction !== null}
+                  className="inline-flex items-center justify-center gap-2 px-6 min-h-[54px] rounded-xl font-semibold text-base text-white bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 transition-colors disabled:opacity-75 disabled:cursor-wait"
                 >
-                  Join With a Room Code
-                </Link>
+                  {checkingAction === "join" ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Checking...</span>
+                    </>
+                  ) : (
+                    <span>Join With a Room Code</span>
+                  )}
+                </button>
               </div>
+
+              <AnimatePresence>
+                {offlineNotice && (
+                  <motion.div
+                    role="status"
+                    aria-live="polite"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.2 }}
+                    className="mt-5 mx-auto max-w-xl flex items-start gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-100 text-xs sm:text-sm text-left leading-relaxed"
+                  >
+                    <Moon className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                    <p className="flex-1">{offlineNotice}</p>
+                    <button
+                      type="button"
+                      onClick={() => setOfflineNotice(null)}
+                      aria-label="Dismiss server status notice"
+                      className="p-1 rounded-lg text-amber-200/70 hover:text-amber-100 hover:bg-amber-400/10 transition-colors shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
         </div>

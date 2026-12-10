@@ -66,20 +66,13 @@ jobs:
             echo "=== Step: Install Workspace Dependencies ==="
             npm ci --prefer-offline --no-audit --no-fund
 
-            echo "=== Step: Build All Workspaces Sequentially ==="
-            npm run build -- --concurrency=1 --force
+            echo "=== Step: Build Backend Services Sequentially ==="
+            npm run build -- --filter=express-server --filter=websocket-server --filter=worker --concurrency=1 --force
 
             echo "=== Step: Restart & Save PM2 Processes ==="
             pm2 restart all && pm2 save
             pm2 list
           '
-
-          echo "=== Step: Sync Frontend Dist to /var/www/html & Reload Nginx ==="
-          test -f /home/ubuntu/Collabspace/apps/frontend/dist/index.html
-          sudo rm -rf /var/www/html/*
-          sudo cp -r /home/ubuntu/Collabspace/apps/frontend/dist/* /var/www/html/
-          sudo nginx -t && sudo systemctl reload nginx
-          ls -la /var/www/html/
           EOF
           )
 

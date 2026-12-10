@@ -2,8 +2,32 @@ import http from "http";
 import { WebSocketServer } from "ws";
 import { createClient } from "redis";
 
+const ALLOWED_ORIGINS = [
+  "https://thecollabspace.co.uk",
+  "https://www.thecollabspace.co.uk",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  ...(process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : []),
+];
+
 const server = http.createServer();
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({
+  server,
+  verifyClient: (info, callback) => {
+    const origin = info.origin;
+    // Allow non-browser clients (no Origin header) and explicitly allowed web origins
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+      callback(true);
+      return;
+    }
+    console.warn(`Rejected WebSocket connection from disallowed origin: ${origin}`);
+    callback(false, 403, "Forbidden origin");
+  },
+});
 const pubSubClient = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });
 
 // Storage for rooms and their users
